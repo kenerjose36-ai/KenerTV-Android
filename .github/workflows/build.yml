@@ -35,14 +35,13 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extraer proyecto
-        run: unzip -o KenerTV-Android-prototype.zip
+        run: unzip -o KenerTV-Android.zip
 
       - name: Compilar APK
-        working-directory: KenerTV-Android
         run: gradle assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: KenerTV-APK
-          path: KenerTV-Android/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
