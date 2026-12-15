@@ -1,46 +1,42 @@
 name: Compilar Kener TV APK
-
 on:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Descargar proyecto
         uses: actions/checkout@v4
-
       - name: Instalar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Preparar Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: |
             platform-tools
-
       - name: Instalar componentes Android
         run: |
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Instalar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Extraer proyecto
-        run: unzip -o ColladoTV-Android-v1_5_0.zip
-
+        run: unzip -o ColladoTV-Android-v1_5_0-be4b93.zip -d proyecto
       - name: Compilar APK
-        run: gradle assembleDebug
-
+        working-directory: proyecto
+        run: |
+          if [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
+            gradle assembleDebug
+          else
+            cd "$(dirname "$(find . -name settings.gradle -o -name settings.gradle.kts | head -n 1)")" && gradle assembleDebug
+          fi
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: KenerTV-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: proyecto/**/app/build/outputs/apk/debug/app-debug.apk
