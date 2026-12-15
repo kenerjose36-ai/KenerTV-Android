@@ -1,4 +1,4 @@
-name: Compilar Kener TV APK
+name: Compilar collado TV APK
 on:
   workflow_dispatch:
 jobs:
