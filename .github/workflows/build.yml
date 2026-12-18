@@ -26,18 +26,34 @@ jobs:
           gradle-version: '8.9'
       - name: Extraer proyecto
         run: |
-          ZIP="$(ls -v ColladoTV-Android*.zip 2>/dev/null | tail -n 1 || true)"
+          echo "== Archivos del repositorio =="
+          find . -maxdepth 3 -not -path './.git/*' -not -path './.git' | head -60
+          mkdir -p proyecto
+          ZIP="$(find . -name 'ColladoTV-Android*.zip' -not -path './proyecto/*' | sort -V | tail -n 1)"
+          if [ -z "$ZIP" ]; then
+            ZIP="$(find . -name '*.zip' -not -path './proyecto/*' | sort -V | tail -n 1)"
+          fi
           if [ -n "$ZIP" ]; then
             echo "Usando $ZIP"
             unzip -o -q "$ZIP" -d proyecto
-          else
-            echo "No hay zip: usando los archivos de la raíz"
-            mkdir proyecto
+          fi
+          INNER="$(find proyecto -name 'ColladoTV-Android*.zip' | sort -V | tail -n 1)"
+          if [ -n "$INNER" ]; then
+            echo "Zip interno: $INNER"
+            unzip -o -q "$INNER" -d proyecto/interno
+          fi
+          if ! find proyecto -maxdepth 6 -name 'settings.gradle*' | grep -q .; then
+            echo "Sin zip válido: usando los archivos del repositorio"
             rsync -a --exclude proyecto --exclude .git ./ proyecto/
           fi
       - name: Compilar APK
         run: |
-          SETTINGS="$(find proyecto -maxdepth 3 \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)"
+          SETTINGS="$(find proyecto -maxdepth 6 \( -name settings.gradle -o -name settings.gradle.kts \) | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)"
+          if [ -z "$SETTINGS" ]; then
+            echo "No encontré settings.gradle(.kts). Revisa los archivos del repositorio."
+            exit 1
+          fi
+          echo "Proyecto en: $(dirname "$SETTINGS")"
           cd "$(dirname "$SETTINGS")"
           gradle assembleDebug --no-daemon --stacktrace
       - name: Guardar APK
