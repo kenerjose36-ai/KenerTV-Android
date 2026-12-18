@@ -26,9 +26,15 @@ jobs:
           gradle-version: '8.9'
       - name: Extraer proyecto
         run: |
-          ZIP="$(ls ColladoTV-Android*.zip | head -n 1)"
-          echo "Usando $ZIP"
-          unzip -o -q "$ZIP" -d proyecto
+          ZIP="$(ls -v ColladoTV-Android*.zip 2>/dev/null | tail -n 1 || true)"
+          if [ -n "$ZIP" ]; then
+            echo "Usando $ZIP"
+            unzip -o -q "$ZIP" -d proyecto
+          else
+            echo "No hay zip: usando los archivos de la raíz"
+            mkdir proyecto
+            rsync -a --exclude proyecto --exclude .git ./ proyecto/
+          fi
       - name: Compilar APK
         run: |
           SETTINGS="$(find proyecto -maxdepth 3 \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)"
