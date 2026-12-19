@@ -1,3 +1,4 @@
+
 name: Compilar collado TV APK
 on:
   workflow_dispatch:
@@ -67,24 +68,42 @@ jobs:
           echo "Proyecto en: $DIR"
           cd "$DIR"
 
-          # El proyecto firma el debug con debug.keystore: si no viene, se crea
+          # Firma de la versión debug (por si hiciera falta el respaldo)
           if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          # Usa el Gradle del propio proyecto (9.3.1), no uno fijo
+          # Firma de la versión release: usa la clave incluida en el proyecto
+          # (así las actualizaciones se instalan encima) o crea una temporal.
+          KS="$PWD/release.jks"
+          if [ -f release.keystore.base64 ]; then
+            base64 -d release.keystore.base64 > "$KS"
+            export STORE_PASSWORD=kenertv2026
+            export KEY_PASSWORD=kenertv2026
+          else
+            keytool -genkeypair -keystore "$KS" -storepass android -alias upload \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Collado TV,O=KenerTV,C=NI"
+            export STORE_PASSWORD=android
+            export KEY_PASSWORD=android
+          fi
+          export KEYSTORE_PATH="$KS"
+
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          # La versión release va optimizada (mucho más fluida en televisores).
+          # Si fallara, se compila la debug para no quedarse sin APK.
+          ./gradlew assembleRelease --no-daemon --stacktrace || {
+            echo "::warning::Falló la versión release; compilando la debug como respaldo"
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          }
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: KenerTV-APK
-          path: proyecto/**/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            proyecto/**/app/build/outputs/apk/release/app-release.apk
+            proyecto/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
